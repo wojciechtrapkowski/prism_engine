@@ -45,7 +45,9 @@ namespace Prism::UI
 
             std::vector<const char*> drawingModeItems = {"Rasterization"};
 
-            drawingModeItems.push_back("Custom Raytracing");
+            drawingModeItems.push_back("CPU Custom Raytracing");
+            
+            drawingModeItems.push_back("GPU Custom Raytracing");
 
             if (vulkan.GetAdditionalExtensions() & Resources::VulkanDeviceAdditionalExtensions::RAYTRACING_AVAILABLE) {
                 drawingModeItems.push_back("API Raytracing");
@@ -56,7 +58,7 @@ namespace Prism::UI
                 meshDrawingSystemSettings.drawingMode = static_cast<Components::MeshDrawingSystemSettings::MeshDrawingMode>(currentItem);
             }
 
-            if (meshDrawingSystemSettings.drawingMode == Components::MeshDrawingSystemSettings::MeshDrawingMode::CUSTOM_RAYTRACING) {
+            if (meshDrawingSystemSettings.drawingMode == Components::MeshDrawingSystemSettings::MeshDrawingMode::CPU_CUSTOM_RAYTRACING) {
                 // Button to trace
                 if (ImGui::Button("Run ray trace")) {
                     _contextResources.GetDispatcher().enqueue<Events::CPURaytraceStartEvent>();

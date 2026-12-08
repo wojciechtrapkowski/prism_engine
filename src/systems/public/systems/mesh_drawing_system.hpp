@@ -11,7 +11,8 @@ namespace Prism::Systems
     {
         class RasterizedGeometryDrawingSubsystem;
         class APIRaytracedGeometryDrawingSubsystem;
-        class CustomRaytracedGeometryDrawingSubsystem;
+        class CPUCustomRaytracedGeometryDrawingSubsystem;
+        class GPUCustomRaytracedGeometryDrawingSubsystem;
     } // namespace Subsystems::MeshDrawingSystem
     class MeshDrawingSystem
     {
@@ -32,8 +33,9 @@ namespace Prism::Systems
     private:
         Resources::ContextResources& _contextResources;
 
-        std::unique_ptr<Subsystems::MeshDrawingSystem::RasterizedGeometryDrawingSubsystem>      _rasterizedGeometryDrawingSubsystem;
-        std::unique_ptr<Subsystems::MeshDrawingSystem::APIRaytracedGeometryDrawingSubsystem>    _apiRaytracedGeometryDrawingSubsystem;
-        std::unique_ptr<Subsystems::MeshDrawingSystem::CustomRaytracedGeometryDrawingSubsystem> _customRaytracedGeometryDrawingSubsystem;
+        std::unique_ptr<Subsystems::MeshDrawingSystem::RasterizedGeometryDrawingSubsystem>         _rasterizedGeometryDrawingSubsystem;
+        std::unique_ptr<Subsystems::MeshDrawingSystem::APIRaytracedGeometryDrawingSubsystem>       _apiRaytracedGeometryDrawingSubsystem;
+        std::unique_ptr<Subsystems::MeshDrawingSystem::CPUCustomRaytracedGeometryDrawingSubsystem> _cpuCustomRaytracedGeometryDrawingSubsystem;
+        std::unique_ptr<Subsystems::MeshDrawingSystem::GPUCustomRaytracedGeometryDrawingSubsystem> _gpuCustomRaytracedGeometryDrawingSubsystem;
     };
 }; // namespace Prism::Systems

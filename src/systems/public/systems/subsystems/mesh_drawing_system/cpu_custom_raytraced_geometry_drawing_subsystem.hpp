@@ -18,22 +18,22 @@
 
 namespace Prism::Systems::Subsystems::MeshDrawingSystem
 {
-    struct CustomRaytracedGeometryDrawingSubsystem
+    struct CPUCustomRaytracedGeometryDrawingSubsystem
     {
     public:
-        CustomRaytracedGeometryDrawingSubsystem(Resources::ContextResources& contextResources);
-        ~CustomRaytracedGeometryDrawingSubsystem();
+        CPUCustomRaytracedGeometryDrawingSubsystem(Resources::ContextResources& contextResources);
+        ~CPUCustomRaytracedGeometryDrawingSubsystem();
 
-        CustomRaytracedGeometryDrawingSubsystem(CustomRaytracedGeometryDrawingSubsystem& other)            = delete;
-        CustomRaytracedGeometryDrawingSubsystem& operator=(CustomRaytracedGeometryDrawingSubsystem& other) = delete;
+        CPUCustomRaytracedGeometryDrawingSubsystem(CPUCustomRaytracedGeometryDrawingSubsystem& other)            = delete;
+        CPUCustomRaytracedGeometryDrawingSubsystem& operator=(CPUCustomRaytracedGeometryDrawingSubsystem& other) = delete;
 
-        CustomRaytracedGeometryDrawingSubsystem(CustomRaytracedGeometryDrawingSubsystem&& other)            = delete;
-        CustomRaytracedGeometryDrawingSubsystem& operator=(CustomRaytracedGeometryDrawingSubsystem&& other) = delete;
+        CPUCustomRaytracedGeometryDrawingSubsystem(CPUCustomRaytracedGeometryDrawingSubsystem&& other)            = delete;
+        CPUCustomRaytracedGeometryDrawingSubsystem& operator=(CPUCustomRaytracedGeometryDrawingSubsystem&& other) = delete;
 
-        inline static const std::string_view CPU_RAYTRACE_RESULTS_BUFFER_ID_PREFIX = "CustomRaytracedGeometryDrawingSubsystem/CPURaytraceResultsBuffer";
-        inline static const std::string_view CPU_RAYTRACE_RESULTS_OUTPUT_ID_PREFIX = "CustomRaytracedGeometryDrawingSubsystem/CPURaytraceResultsOutput";
+        inline static const std::string_view CPU_RAYTRACE_RESULTS_BUFFER_ID_PREFIX = "CPUCustomRaytracedGeometryDrawingSubsystem/CPURaytraceResultsBuffer";
+        inline static const std::string_view CPU_RAYTRACE_RESULTS_OUTPUT_ID_PREFIX = "CPUCustomRaytracedGeometryDrawingSubsystem/CPURaytraceResultsOutput";
 
-        inline static const std::string_view MESH_BVH_BUFFER_ID_PREFIX = "CustomRaytracedGeometryDrawingSubsystem/BVHBuffer";
+        inline static const std::string_view MESH_BVH_BUFFER_ID_PREFIX = "CPUCustomRaytracedGeometryDrawingSubsystem/BVHBuffer";
 
         void Update(float deltaTime, VkCommandBuffer commandBuffer, Resources::Scene& scene, Resources::VkStagingBufferResource& stagingBuffer);
 

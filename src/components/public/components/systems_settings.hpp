@@ -7,7 +7,8 @@ namespace Prism::Components
         enum class MeshDrawingMode
         {
             RASTERIZATION,
-            CUSTOM_RAYTRACING,
+            CPU_CUSTOM_RAYTRACING,
+            GPU_CUSTOM_RAYTRACING,
             API_RAYTRACING // It is optional, so it must be at the very end!
         } drawingMode = MeshDrawingMode::RASTERIZATION;
 

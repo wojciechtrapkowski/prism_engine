@@ -1,4 +1,4 @@
-#include "systems/subsystems/mesh_drawing_system/custom_raytraced_geometry_drawing_subsystem.hpp"
+#include "systems/subsystems/mesh_drawing_system/cpu_custom_raytraced_geometry_drawing_subsystem.hpp"
 
 #include "components/aabb.hpp"
 #include "components/mesh.hpp"
@@ -25,19 +25,21 @@
 namespace Prism::Systems::Subsystems::MeshDrawingSystem
 {
     namespace
-    {} // namespace
+    {
+        
+    } // namespace
 
-    CustomRaytracedGeometryDrawingSubsystem::CustomRaytracedGeometryDrawingSubsystem(Resources::ContextResources& contextResources) :
+    CPUCustomRaytracedGeometryDrawingSubsystem::CPUCustomRaytracedGeometryDrawingSubsystem(Resources::ContextResources& contextResources) :
         _contextResources(contextResources)
     {
         _onCpuRaytraceStartEventConnection =
-            _contextResources.GetDispatcher().sink<Events::CPURaytraceStartEvent>().connect<&CustomRaytracedGeometryDrawingSubsystem::onCPURaytraceStartEvent>(
+            _contextResources.GetDispatcher().sink<Events::CPURaytraceStartEvent>().connect<&CPUCustomRaytracedGeometryDrawingSubsystem::onCPURaytraceStartEvent>(
                 this);
     };
 
-    CustomRaytracedGeometryDrawingSubsystem::~CustomRaytracedGeometryDrawingSubsystem() {}
+    CPUCustomRaytracedGeometryDrawingSubsystem::~CPUCustomRaytracedGeometryDrawingSubsystem() {}
 
-    void CustomRaytracedGeometryDrawingSubsystem::Update(
+    void CPUCustomRaytracedGeometryDrawingSubsystem::Update(
         float deltaTime, VkCommandBuffer commandBuffer, Resources::Scene& scene, Resources::VkStagingBufferResource& stagingBuffer)
     {
         constexpr auto EACH_AABB_IS_ENTITY = true;
@@ -254,7 +256,7 @@ namespace Prism::Systems::Subsystems::MeshDrawingSystem
         }
     }
 
-    void CustomRaytracedGeometryDrawingSubsystem::Render(
+    void CPUCustomRaytracedGeometryDrawingSubsystem::Render(
         float deltaTime, VkCommandBuffer commandBuffer, Resources::Scene& scene, Resources::RenderTargetResource& renderTarget)
     {
         auto& systemsStorage = scene.GetSystemsStorage();
@@ -276,7 +278,7 @@ namespace Prism::Systems::Subsystems::MeshDrawingSystem
         _cpuRaytraceStartEventToProcessOpt = std::nullopt;
     }
 
-    void CustomRaytracedGeometryDrawingSubsystem::onCPURaytraceStartEvent(Events::CPURaytraceStartEvent& event)
+    void CPUCustomRaytracedGeometryDrawingSubsystem::onCPURaytraceStartEvent(Events::CPURaytraceStartEvent& event)
     {
         _cpuRaytraceStartEventToProcessOpt = event;
     }
