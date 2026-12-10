@@ -13,6 +13,7 @@
 
 #include "volk/volk.h"
 #include "entt/signal/sigh.hpp"
+#include "glm/glm.hpp"
 
 #include <vector>
 
@@ -34,13 +35,30 @@ namespace Prism::Systems::Subsystems::MeshDrawingSystem
 
         void Render(float deltaTime, VkCommandBuffer commandBuffer, Resources::Scene& scene, Resources::RenderTargetResource& renderTarget);
 
+        struct Stage
+        {
+            VkDescriptorSetLayout        descriptorSetLayout = VK_NULL_HANDLE;
+            std::vector<VkDescriptorSet> descriptorSets{};
+            VkPipelineLayout             pipelineLayout = VK_NULL_HANDLE;
+            VkPipeline                   pipeline       = VK_NULL_HANDLE;
+        };
+
+        struct AABB
+        {
+            glm::vec4 lower;
+            glm::vec4 upper;
+        };
+
     private:
+        inline static const Resources::Resource::ID PRIMITIVES_BUFFER_ID =
+            std::hash<std::string_view>{}("GPUCustomRaytracedGeometryDrawingSubsystem/PrimitivesBuffer");
+
         Resources::ContextResources& _contextResources;
 
-        VkDescriptorPool             _descriptorPool          = VK_NULL_HANDLE;
-        VkDescriptorSetLayout        _descriptorSetLayout     = VK_NULL_HANDLE;
-        std::vector<VkDescriptorSet> _descriptorSets          = {};
-        VkPipelineLayout             _pipelineLayout          = VK_NULL_HANDLE;
-        VkPipeline                   _buildBVHComputePipeline = VK_NULL_HANDLE;
+        VkDescriptorPool _descriptorPool = VK_NULL_HANDLE;
+
+        Stage _createPrimitivesStage;
+
+        std::optional<Resources::VkBufferResource<AABB>> _primitivesBufferToDeleteOpt = std::nullopt;
     };
 }; // namespace Prism::Systems::Subsystems::MeshDrawingSystem

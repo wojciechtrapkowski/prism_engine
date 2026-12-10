@@ -9,6 +9,7 @@
 
 #include "resources/resource_storage.hpp"
 #include "resources/mesh_resource.hpp"
+#include "resources/common_resource.hpp"
 
 #include "utils/vulkan/common.hpp"
 
@@ -19,6 +20,10 @@
 
 #include "glm/glm.hpp"
 #include "imgui_impl_vulkan.h"
+
+#ifndef CREATE_PRIMITIVES_COMP_SHADER_PATH
+#error "CREATE_PRIMITIVES_COMP_SHADER_PATH is not defined!"
+#endif
 
 #ifndef BUILD_BVH_COMP_SHADER_PATH
 #error "BUILD_BVH_COMP_SHADER_PATH is not defined!"
@@ -32,19 +37,25 @@ namespace Prism::Systems::Subsystems::MeshDrawingSystem
 {
     namespace
     {
+        using Stage = GPUCustomRaytracedGeometryDrawingSubsystem::Stage;
+
         VkDescriptorPool createDescriptorPool(VkDevice device)
         {
             VkDescriptorPool descriptorPool;
 
-            std::array<VkDescriptorPoolSize, 1> poolSizes{};
+            std::array<VkDescriptorPoolSize, 2> poolSizes{};
             poolSizes[0].type            = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-            poolSizes[0].descriptorCount = Resources::VulkanResource::FRAMES_IN_FLIGHT;
+            poolSizes[0].descriptorCount = 1 * Resources::VulkanResource::FRAMES_IN_FLIGHT;
+
+            poolSizes[1].type            = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            poolSizes[1].descriptorCount = 3 * Resources::VulkanResource::FRAMES_IN_FLIGHT;
 
             VkDescriptorPoolCreateInfo poolInfo{};
             poolInfo.sType         = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
             poolInfo.maxSets       = Resources::VulkanResource::FRAMES_IN_FLIGHT;
             poolInfo.poolSizeCount = static_cast<uint32_t>(poolSizes.size());
             poolInfo.pPoolSizes    = poolSizes.data();
+            poolInfo.flags |= VK_DESCRIPTOR_POOL_CREATE_UPDATE_AFTER_BIND_BIT;
 
             if (vkCreateDescriptorPool(device, &poolInfo, nullptr, &descriptorPool) != VK_SUCCESS) {
                 throw std::runtime_error("Failed to create descriptor pool!");
@@ -53,7 +64,7 @@ namespace Prism::Systems::Subsystems::MeshDrawingSystem
             return descriptorPool;
         }
 
-        VkDescriptorSetLayout createDescriptorSetLayout(VkDevice device)
+        Stage createPrimitivesStage(VkDevice device, VkDescriptorPool descriptorPool)
         {
             VkDescriptorSetLayout descriptorSetLayout;
 
@@ -61,34 +72,52 @@ namespace Prism::Systems::Subsystems::MeshDrawingSystem
             uboBinding.binding            = 0;
             uboBinding.descriptorType     = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
             uboBinding.descriptorCount    = 1;
-            uboBinding.stageFlags         = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+            uboBinding.stageFlags         = VK_SHADER_STAGE_COMPUTE_BIT;
             uboBinding.pImmutableSamplers = nullptr;
 
-            std::array<VkDescriptorSetLayoutBinding, 1> bindings = {uboBinding};
+            VkDescriptorSetLayoutBinding primitivesOutputBinding{};
+            primitivesOutputBinding.binding            = 1;
+            primitivesOutputBinding.descriptorType     = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            primitivesOutputBinding.descriptorCount    = 1;
+            primitivesOutputBinding.stageFlags         = VK_SHADER_STAGE_COMPUTE_BIT;
+            primitivesOutputBinding.pImmutableSamplers = nullptr;
+
+            VkDescriptorSetLayoutBinding triangleIndicesBinding{};
+            triangleIndicesBinding.binding            = 2;
+            triangleIndicesBinding.descriptorType     = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            triangleIndicesBinding.descriptorCount    = 1;
+            triangleIndicesBinding.stageFlags         = VK_SHADER_STAGE_COMPUTE_BIT;
+            triangleIndicesBinding.pImmutableSamplers = nullptr;
+
+            VkDescriptorSetLayoutBinding triangleVerticesBinding{};
+            triangleVerticesBinding.binding            = 3;
+            triangleVerticesBinding.descriptorType     = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            triangleVerticesBinding.descriptorCount    = 1;
+            triangleVerticesBinding.stageFlags         = VK_SHADER_STAGE_COMPUTE_BIT;
+            triangleVerticesBinding.pImmutableSamplers = nullptr;
+
+            std::array<VkDescriptorSetLayoutBinding, 4> bindings = {uboBinding, primitivesOutputBinding, triangleIndicesBinding, triangleVerticesBinding};
 
             VkDescriptorSetLayoutCreateInfo layoutInfo{};
             layoutInfo.sType        = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
             layoutInfo.bindingCount = static_cast<uint32_t>(bindings.size());
             layoutInfo.pBindings    = bindings.data();
 
-            VkDescriptorSetLayoutBindingFlagsCreateInfo bindingFlagsInfo{};
-            bindingFlagsInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO;
+            std::array<VkDescriptorBindingFlags, 4> bindingFlags = {
+                0, VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT, VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT, VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT};
 
-            std::array<VkDescriptorBindingFlags, 1> bindingFlags = {0};
-            bindingFlagsInfo.bindingCount                        = static_cast<uint32_t>(bindingFlags.size());
-            bindingFlagsInfo.pBindingFlags                       = bindingFlags.data();
+            VkDescriptorSetLayoutBindingFlagsCreateInfo bindingFlagsInfo{};
+            bindingFlagsInfo.sType         = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO;
+            bindingFlagsInfo.bindingCount  = static_cast<uint32_t>(bindingFlags.size());
+            bindingFlagsInfo.pBindingFlags = bindingFlags.data();
 
             layoutInfo.pNext = &bindingFlagsInfo;
+            layoutInfo.flags |= VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT;
 
             if (vkCreateDescriptorSetLayout(device, &layoutInfo, nullptr, &descriptorSetLayout) != VK_SUCCESS) {
                 throw std::runtime_error("failed to create descriptor set layout");
             }
 
-            return descriptorSetLayout;
-        }
-
-        std::vector<VkDescriptorSet> createDescriptorSets(VkDevice device, VkDescriptorPool descriptorPool, VkDescriptorSetLayout descriptorSetLayout)
-        {
             std::vector<VkDescriptorSet> descriptorSets;
 
             descriptorSets.resize(Resources::VulkanResource::FRAMES_IN_FLIGHT);
@@ -105,11 +134,6 @@ namespace Prism::Systems::Subsystems::MeshDrawingSystem
                 throw std::runtime_error("Failed to allocate descriptor sets!");
             }
 
-            return descriptorSets;
-        }
-
-        VkPipelineLayout createPipelineLayout(VkDevice device, VkDescriptorSetLayout descriptorSetLayout)
-        {
             VkPipelineLayout           pipelineLayout;
             VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
 
@@ -123,20 +147,15 @@ namespace Prism::Systems::Subsystems::MeshDrawingSystem
                 throw std::runtime_error("Failed to create pipeline layout!");
             }
 
-            return pipelineLayout;
-        }
-
-        VkPipeline createBuildBVHComputePipeline(VkDevice device, VkPipelineLayout pipelineLayout)
-        {
             // Load shader modules
-            VkShaderModule buildBVHShaderModule = Utils::Vulkan::Common::loadShaderModule(device, BUILD_BVH_COMP_SHADER_PATH);
+            VkShaderModule createPrimitivesShaderModule = Utils::Vulkan::Common::loadShaderModule(device, CREATE_PRIMITIVES_COMP_SHADER_PATH);
 
             // Shader stages
             VkPipelineShaderStageCreateInfo shaderStages[1]{};
 
             shaderStages[0].sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
             shaderStages[0].stage  = VK_SHADER_STAGE_COMPUTE_BIT;
-            shaderStages[0].module = buildBVHShaderModule;
+            shaderStages[0].module = createPrimitivesShaderModule;
             shaderStages[0].pName  = "main";
 
             VkComputePipelineCreateInfo computePipelineCreateInfo{};
@@ -148,37 +167,62 @@ namespace Prism::Systems::Subsystems::MeshDrawingSystem
 
             VkPipeline pipeline{};
             if (vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &computePipelineCreateInfo, nullptr, &pipeline) != VK_SUCCESS) {
-                vkDestroyShaderModule(device, buildBVHShaderModule, nullptr);
+                vkDestroyShaderModule(device, createPrimitivesShaderModule, nullptr);
                 throw std::runtime_error("vkCreateGraphicsPipelines failed");
             }
 
             // Cleanup shader modules
-            vkDestroyShaderModule(device, buildBVHShaderModule, nullptr);
+            vkDestroyShaderModule(device, createPrimitivesShaderModule, nullptr);
 
-            return pipeline;
+            Stage stage{};
+            stage.descriptorSetLayout = descriptorSetLayout;
+            stage.descriptorSets      = descriptorSets;
+            stage.pipelineLayout      = pipelineLayout;
+            stage.pipeline            = pipeline;
+            return stage;
         }
 
-        void updateDescriptorSet(VkDevice device, VkDescriptorSet descriptorSet, VkBuffer commonUniformBuffer)
+        void createPrimitivesStageUpdateDescriptorSet(
+            VkDevice        device,
+            VkDescriptorSet descriptorSet,
+            VkBuffer        commonUniformBuffer,
+            VkBuffer        primitivesOutputBuffer,
+            VkBuffer        triangleIndicesBuffer,
+            VkBuffer        triangleVerticesBuffer)
         {
-            VkDescriptorBufferInfo bufferInfo{};
-            bufferInfo.buffer = commonUniformBuffer;
-            bufferInfo.offset = 0;
-            bufferInfo.range  = VK_WHOLE_SIZE;
+            constexpr uint32_t kBindingCount = 4;
 
-            std::vector<VkWriteDescriptorSet> descriptorWrites = {};
+            const VkBuffer buffers[kBindingCount] = {
+                commonUniformBuffer,    // binding 0
+                primitivesOutputBuffer, // binding 1
+                triangleIndicesBuffer,  // binding 2
+                triangleVerticesBuffer  // binding 3
+            };
 
-            VkWriteDescriptorSet descriptorWrite{};
-            descriptorWrite.sType           = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-            descriptorWrite.dstSet          = descriptorSet;
-            descriptorWrite.dstBinding      = 0;
-            descriptorWrite.dstArrayElement = 0;
-            descriptorWrite.descriptorType  = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-            descriptorWrite.descriptorCount = 1;
-            descriptorWrite.pBufferInfo     = &bufferInfo;
-            descriptorWrites.push_back(descriptorWrite);
+            // How we can use vertex & index buffer here?
+            /// Update after bind is needed.
+            const VkDescriptorType types[kBindingCount] = {
+                VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER};
 
-            vkUpdateDescriptorSets(device, static_cast<uint32_t>(descriptorWrites.size()), descriptorWrites.data(), 0, nullptr);
-        };
+            VkDescriptorBufferInfo bufferInfos[kBindingCount] = {};
+            VkWriteDescriptorSet   writes[kBindingCount]      = {};
+
+            for (uint32_t i = 0; i < kBindingCount; ++i) {
+                bufferInfos[i].buffer = buffers[i];
+                bufferInfos[i].offset = 0;
+                bufferInfos[i].range  = VK_WHOLE_SIZE;
+
+                writes[i].sType           = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+                writes[i].dstSet          = descriptorSet;
+                writes[i].dstBinding      = i;
+                writes[i].dstArrayElement = 0;
+                writes[i].descriptorType  = types[i];
+                writes[i].descriptorCount = 1;
+                writes[i].pBufferInfo     = &bufferInfos[i];
+            }
+
+            vkUpdateDescriptorSets(device, kBindingCount, writes, 0, nullptr);
+        }
     } // namespace
 
     GPUCustomRaytracedGeometryDrawingSubsystem::GPUCustomRaytracedGeometryDrawingSubsystem(Resources::ContextResources& contextResources) :
@@ -187,11 +231,8 @@ namespace Prism::Systems::Subsystems::MeshDrawingSystem
         auto&    vulkanResource = _contextResources.GetVulkanResource();
         VkDevice device         = vulkanResource.GetDevice();
 
-        _descriptorPool          = createDescriptorPool(device);
-        _descriptorSetLayout     = createDescriptorSetLayout(device);
-        _descriptorSets          = createDescriptorSets(device, _descriptorPool, _descriptorSetLayout);
-        _pipelineLayout          = createPipelineLayout(device, _descriptorSetLayout);
-        _buildBVHComputePipeline = createBuildBVHComputePipeline(device, _pipelineLayout);
+        _descriptorPool        = createDescriptorPool(device);
+        _createPrimitivesStage = createPrimitivesStage(device, _descriptorPool);
     };
 
     GPUCustomRaytracedGeometryDrawingSubsystem::~GPUCustomRaytracedGeometryDrawingSubsystem()
@@ -199,17 +240,14 @@ namespace Prism::Systems::Subsystems::MeshDrawingSystem
         auto&    vulkanResource = _contextResources.GetVulkanResource();
         VkDevice device         = vulkanResource.GetDevice();
 
-        if (_buildBVHComputePipeline != VK_NULL_HANDLE) {
-            vkDestroyPipeline(device, _buildBVHComputePipeline, nullptr);
-            _buildBVHComputePipeline = VK_NULL_HANDLE;
+        if (_createPrimitivesStage.pipeline != VK_NULL_HANDLE) {
+            vkDestroyPipeline(device, _createPrimitivesStage.pipeline, nullptr);
         }
-        if (_pipelineLayout != VK_NULL_HANDLE) {
-            vkDestroyPipelineLayout(device, _pipelineLayout, nullptr);
-            _pipelineLayout = VK_NULL_HANDLE;
+        if (_createPrimitivesStage.pipelineLayout != VK_NULL_HANDLE) {
+            vkDestroyPipelineLayout(device, _createPrimitivesStage.pipelineLayout, nullptr);
         }
-        if (_descriptorSetLayout != VK_NULL_HANDLE) {
-            vkDestroyDescriptorSetLayout(device, _descriptorSetLayout, nullptr);
-            _descriptorSetLayout = VK_NULL_HANDLE;
+        if (_createPrimitivesStage.descriptorSetLayout != VK_NULL_HANDLE) {
+            vkDestroyDescriptorSetLayout(device, _createPrimitivesStage.descriptorSetLayout, nullptr);
         }
         if (_descriptorPool != VK_NULL_HANDLE) {
             vkDestroyDescriptorPool(device, _descriptorPool, nullptr);
@@ -219,10 +257,122 @@ namespace Prism::Systems::Subsystems::MeshDrawingSystem
 
     void GPUCustomRaytracedGeometryDrawingSubsystem::Update(
         float deltaTime, VkCommandBuffer commandBuffer, Resources::Scene& scene, Resources::VkStagingBufferResource& stagingBuffer)
-    {}
+    {
+        _primitivesBufferToDeleteOpt = std::nullopt;
+
+        uint32_t primitiveCount = 0;
+
+        auto& registry       = scene.GetRegistry();
+        auto& meshStorage    = scene.GetMeshStorage();
+        auto& systemsStorage = scene.GetSystemsStorage();
+
+        auto                              meshView = registry.view<Components::Mesh>();
+        std::set<Resources::Resource::ID> meshesIds;
+        for (auto&& [meshEntity, meshComponent] : meshView.each()) {
+            meshesIds.insert(meshComponent.resourceId);
+        }
+
+        for (auto& id : meshesIds) {
+            if (!meshStorage.Contains(id)) {
+                continue;
+            }
+
+            auto& meshResource = meshStorage.Get<Resources::MeshResource>(id)->get();
+            primitiveCount += meshResource.GetIndices().size() / 3; // 3 indices per triangle
+        }
+
+        auto primitivesBufferOpt = systemsStorage.Get<Resources::VkBufferResource<AABB>>(PRIMITIVES_BUFFER_ID);
+
+        bool rebuildPrimitivesBuffer = false;
+
+        rebuildPrimitivesBuffer |= !primitivesBufferOpt.has_value();
+
+        if (primitivesBufferOpt) {
+            auto& primitivesBuffer = primitivesBufferOpt->get();
+
+            rebuildPrimitivesBuffer |= (primitiveCount != primitivesBuffer.GetElementCount());
+
+            if (rebuildPrimitivesBuffer) {
+                _primitivesBufferToDeleteOpt = std::move(primitivesBuffer);
+                systemsStorage.Delete(PRIMITIVES_BUFFER_ID);
+            }
+        }
+
+        if (rebuildPrimitivesBuffer) {
+            auto& vmaAllocator = _contextResources.GetVulkanResource().GetVmaAllocator();
+
+            Resources::VkBufferResource<AABB> primitivesBuffer{
+                vmaAllocator,
+                primitiveCount * sizeof(AABB),
+                VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, // debug, to copy this buffer contents.
+                VMA_MEMORY_USAGE_GPU_ONLY};
+        }
+    }
 
     void GPUCustomRaytracedGeometryDrawingSubsystem::Render(
         float deltaTime, VkCommandBuffer commandBuffer, Resources::Scene& scene, Resources::RenderTargetResource& renderTarget)
-    {}
+    {
+        auto& resourceStorage = _contextResources.GetResourceStorage();
+        auto& systemsStorage  = scene.GetSystemsStorage();
+        auto& meshStorage     = scene.GetMeshStorage();
+        auto& vulkanResource  = _contextResources.GetVulkanResource();
+        auto  currentFrame    = vulkanResource.GetCurrentFrameOffset();
+        auto& registry        = scene.GetRegistry();
+
+        // This shouldn't be here.
+        auto commonUniformBufferOpt =
+            resourceStorage.Get<Resources::VkBufferResource<Resources::CommonResource>>(Resources::CommonResource::UNIFORM_BUFFER_ID, currentFrame);
+        if (!commonUniformBufferOpt) {
+            return;
+        }
+        auto& commonUniformBuffer = commonUniformBufferOpt->get();
+
+        auto primitivesBufferOpt = systemsStorage.Get<Resources::VkBufferResource<AABB>>(PRIMITIVES_BUFFER_ID);
+        if (!primitivesBufferOpt) {
+            return;
+        }
+        auto& primitivesBuffer = primitivesBufferOpt->get();
+
+        vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, _createPrimitivesStage.pipeline);
+
+        vkCmdBindDescriptorSets(
+            commandBuffer,
+            VK_PIPELINE_BIND_POINT_COMPUTE,
+            _createPrimitivesStage.pipelineLayout,
+            0,
+            1,
+            &_createPrimitivesStage.descriptorSets[currentFrame],
+            0,
+            nullptr);
+
+        auto                              meshView = registry.view<Components::Mesh>();
+        std::set<Resources::Resource::ID> meshesIds;
+        for (auto&& [meshEntity, meshComponent] : meshView.each()) {
+            meshesIds.insert(meshComponent.resourceId);
+        }
+
+        for (auto& meshId : meshesIds) {
+            // push constant offset in primitives buffer
+
+            if (!meshStorage.Contains(meshId)) {
+                continue;
+            }
+
+            auto& meshResource = meshStorage.Get<Resources::MeshResource>(meshId)->get();
+
+            createPrimitivesStageUpdateDescriptorSet(
+                vulkanResource.GetDevice(),
+                _createPrimitivesStage.descriptorSets[currentFrame],
+                commonUniformBuffer.GetBuffer(),
+                primitivesBuffer.GetBuffer(),
+                meshResource.GetIndexBuffer().GetBuffer(),
+                meshResource.GetVertexBuffer().GetBuffer());
+
+            vkCmdDispatch(commandBuffer, meshResource.GetIndices().size() / 3, 0, 0);
+
+            // For now one mesh only.
+            break;
+        }
+    }
 
 } // namespace Prism::Systems::Subsystems::MeshDrawingSystem

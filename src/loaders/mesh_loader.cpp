@@ -274,11 +274,11 @@ namespace Prism::Loaders
         Resources::VkBufferResource<Vertex> vertexBuffer(
             vulkanResource.GetVmaAllocator(),
             loadedModelDescriptor.vertices.size() * sizeof(Vertex),
-            VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | raytracingFlags);
+            VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | raytracingFlags);
         Resources::VkBufferResource<Index> indexBuffer(
             vulkanResource.GetVmaAllocator(),
             loadedModelDescriptor.indices.size() * sizeof(Index),
-            VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | raytracingFlags);
+            VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | raytracingFlags);
 
         stagingBuffer.Copy(vertexBuffer.GetBuffer(), loadedModelDescriptor.vertices.data(), vertexBuffer.GetBufferSize());
         stagingBuffer.Copy(indexBuffer.GetBuffer(), loadedModelDescriptor.indices.data(), indexBuffer.GetBufferSize());
