@@ -1,0 +1,17 @@
+#version 450
+
+#extension GL_GOOGLE_include_directive : require
+
+#include "../common_uniforms.glsl"
+
+layout(set = 0, binding = 0) uniform UBO
+{
+    CommonUniforms commonUniforms;
+};
+
+void main()
+{
+    // In order to build BVH, we need to have triangles as an input, so meshes.
+    
+    
+}

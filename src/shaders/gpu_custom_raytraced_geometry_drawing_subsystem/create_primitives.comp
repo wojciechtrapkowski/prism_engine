@@ -1,0 +1,77 @@
+#version 450
+
+#extension GL_GOOGLE_include_directive : require
+
+#include "../common_uniforms.glsl"
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+struct AABB
+{
+    vec4 lower;
+    vec4 upper;
+};
+
+layout(set = 0, binding = 0) uniform UBO
+{
+    CommonUniforms commonUniforms;
+};
+
+layout(set = 0, binding = 1) writeonly buffer Primitives
+{
+    AABB primitivesAABBs[];
+};
+
+layout(set = 0, binding = 2) readonly buffer TriangleIndices
+{
+    uint indices[];
+};
+
+// Alignment...
+struct Vertex
+{
+    float x;
+    float y;
+    float z;
+    float normalX;
+    float normalY;
+    float normalZ;
+    float textureUVX;
+    float textureUVY;
+};
+
+layout(set = 0, binding = 3) readonly buffer TriangleVertices
+{
+    Vertex vertices[];
+};
+
+void convertTriangleToPrimitive()
+{
+    uint gId = gl_GlobalInvocationID.x;
+
+    // if (gId >= ) // we should get size here and check whether we are out of bounds.
+    
+    uint idx0 = indices[gId * 3 + 0];
+    uint idx1 = indices[gId * 3 + 1];
+    uint idx2 = indices[gId * 3 + 2];
+
+    vec4 v0 = vec4(vertices[idx0].x, vertices[idx0].y, vertices[idx0].z, 1.0);
+    vec4 v1 = vec4(vertices[idx1].x, vertices[idx1].y, vertices[idx1].z, 1.0);
+    vec4 v2 = vec4(vertices[idx2].x, vertices[idx2].y, vertices[idx2].z, 1.0);
+
+    AABB aabb;
+    aabb.lower = min(min(v0, v1), v2);
+    aabb.upper = max(max(v0, v1), v2);
+
+    uint triId = gId;
+
+    primitivesAABBs[triId] = aabb;
+}
+
+// Per mesh dispatch - this could be combined into a single one, when we would have meshes vertices and indices in a shared buffer.
+void main()
+{
+    // TODO: Use this  gl_NumWorkGroups.x * gl_WorkGroupSize.x;
+    // We could steer this by push constant - which input is converted into primitives.
+    convertTriangleToPrimitive();
+}

@@ -181,7 +181,7 @@ namespace Prism::Loaders
                 return std::nullopt;
             }
 
-            Resources::VkImageResource imageResource(vulkanResource.GetVmaAllocator(), textureAllocation, textureImage);
+            Resources::VkImageResource imageResource(vulkanResource.GetVmaAllocator(), textureAllocation, textureImage, width, height);
 
             VkImageMemoryBarrier barrierToTransfer{};
             barrierToTransfer.sType                           = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
@@ -274,11 +274,11 @@ namespace Prism::Loaders
         Resources::VkBufferResource<Vertex> vertexBuffer(
             vulkanResource.GetVmaAllocator(),
             loadedModelDescriptor.vertices.size() * sizeof(Vertex),
-            VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | raytracingFlags);
+            VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | raytracingFlags);
         Resources::VkBufferResource<Index> indexBuffer(
             vulkanResource.GetVmaAllocator(),
             loadedModelDescriptor.indices.size() * sizeof(Index),
-            VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | raytracingFlags);
+            VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | raytracingFlags);
 
         stagingBuffer.Copy(vertexBuffer.GetBuffer(), loadedModelDescriptor.vertices.data(), vertexBuffer.GetBufferSize());
         stagingBuffer.Copy(indexBuffer.GetBuffer(), loadedModelDescriptor.indices.data(), indexBuffer.GetBufferSize());
@@ -293,7 +293,13 @@ namespace Prism::Loaders
         std::filesystem::path filePath(path);
         auto                  fileName = filePath.stem().string();
 
-        Resources::MeshResource meshResource{fileName, std::move(vertexBuffer), std::move(indexBuffer), std::move(textureOpt)};
+        Resources::MeshResource meshResource{
+            fileName,
+            std::move(vertexBuffer),
+            std::move(indexBuffer),
+            std::move(loadedModelDescriptor.vertices),
+            std::move(loadedModelDescriptor.indices),
+            std::move(textureOpt)};
 
         return {std::make_unique<Resources::MeshResource>(std::move(meshResource))};
     }
