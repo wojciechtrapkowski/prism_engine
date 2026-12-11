@@ -306,6 +306,8 @@ namespace Prism::Systems::Subsystems::MeshDrawingSystem
                 primitiveCount * sizeof(AABB),
                 VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, // debug, to copy this buffer contents.
                 VMA_MEMORY_USAGE_GPU_ONLY};
+
+            systemsStorage.Insert(PRIMITIVES_BUFFER_ID, std::make_unique<Resources::VkBufferResource<AABB>>(std::move(primitivesBuffer)));
         }
     }
 
@@ -368,7 +370,7 @@ namespace Prism::Systems::Subsystems::MeshDrawingSystem
                 meshResource.GetIndexBuffer().GetBuffer(),
                 meshResource.GetVertexBuffer().GetBuffer());
 
-            vkCmdDispatch(commandBuffer, meshResource.GetIndices().size() / 3, 0, 0);
+            vkCmdDispatch(commandBuffer, (meshResource.GetIndices().size() / 3 + 63) / 64, 1, 1);
 
             // For now one mesh only.
             break;

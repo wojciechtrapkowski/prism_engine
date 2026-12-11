@@ -53,7 +53,7 @@ namespace Prism::Systems
                 meshStorage.Insert<Resources::MeshResource>(backpackId, std::move(backpackModel));
             }*/
 
-            auto cubeModelOpt = meshLoader(_contextResources.GetVulkanResource(), commandBuffer, stagingBuffer, "models/backpack.obj");
+            auto cubeModelOpt = meshLoader(_contextResources.GetVulkanResource(), commandBuffer, stagingBuffer, "../models/backpack.obj");
             if (!cubeModelOpt) {
                 std::cerr << "Couldn't load cube model!" << std::endl;
             } else {

@@ -4,6 +4,8 @@
 
 #include "../common_uniforms.glsl"
 
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
 struct AABB
 {
     vec4 lower;
@@ -47,6 +49,8 @@ void convertTriangleToPrimitive()
 {
     uint gId = gl_GlobalInvocationID.x;
 
+    // if (gId >= ) // we should get size here and check whether we are out of bounds.
+    
     uint idx0 = indices[gId * 3 + 0];
     uint idx1 = indices[gId * 3 + 1];
     uint idx2 = indices[gId * 3 + 2];
@@ -67,6 +71,7 @@ void convertTriangleToPrimitive()
 // Per mesh dispatch - this could be combined into a single one, when we would have meshes vertices and indices in a shared buffer.
 void main()
 {
+    // TODO: Use this  gl_NumWorkGroups.x * gl_WorkGroupSize.x;
     // We could steer this by push constant - which input is converted into primitives.
     convertTriangleToPrimitive();
 }
