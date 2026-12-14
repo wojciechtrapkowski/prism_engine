@@ -25,7 +25,7 @@
 #error "CREATE_PRIMITIVES_COMP_SHADER_PATH is not defined!"
 #endif
 
-#ifndef BUILD_BVH_COMP_SHADER_PATH
+#ifndef SAH_BUILD_BVH_COMP_SHADER_PATH
 #error "BUILD_BVH_COMP_SHADER_PATH is not defined!"
 #endif
 
@@ -137,11 +137,16 @@ namespace Prism::Systems::Subsystems::MeshDrawingSystem
             VkPipelineLayout           pipelineLayout;
             VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
 
+            VkPushConstantRange pushConstantRange{};
+            pushConstantRange.offset     = 0;
+            pushConstantRange.size       = sizeof(GPUCustomRaytracedGeometryDrawingSubsystem::PrimitivesStagePushConstants);
+            pushConstantRange.stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+
             pipelineLayoutInfo.sType                  = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
             pipelineLayoutInfo.setLayoutCount         = 1;
             pipelineLayoutInfo.pSetLayouts            = &descriptorSetLayout;
-            pipelineLayoutInfo.pushConstantRangeCount = static_cast<uint32_t>(0);
-            pipelineLayoutInfo.pPushConstantRanges    = nullptr;
+            pipelineLayoutInfo.pushConstantRangeCount = 1;
+            pipelineLayoutInfo.pPushConstantRanges    = &pushConstantRange;
 
             if (vkCreatePipelineLayout(device, &pipelineLayoutInfo, nullptr, &pipelineLayout) != VK_SUCCESS) {
                 throw std::runtime_error("Failed to create pipeline layout!");
@@ -302,10 +307,13 @@ namespace Prism::Systems::Subsystems::MeshDrawingSystem
             auto& vmaAllocator = _contextResources.GetVulkanResource().GetVmaAllocator();
 
             Resources::VkBufferResource<AABB> primitivesBuffer{
-                vmaAllocator,
-                primitiveCount * sizeof(AABB),
-                VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, // debug, to copy this buffer contents.
-                VMA_MEMORY_USAGE_GPU_ONLY};
+                vmaAllocator, primitiveCount * sizeof(AABB), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, VMA_MEMORY_USAGE_GPU_ONLY};
+
+#ifdef DEBUG
+            Utils::Vulkan::Common::addDebugName(_contextResources.GetVulkanResource().GetDevice(), primitivesBuffer.GetBuffer(), "Primitives Buffer");
+#endif
+
+            _doWeHaveToFillPrimitivesBufferContents |= true;
 
             systemsStorage.Insert(PRIMITIVES_BUFFER_ID, std::make_unique<Resources::VkBufferResource<AABB>>(std::move(primitivesBuffer)));
         }
@@ -329,51 +337,63 @@ namespace Prism::Systems::Subsystems::MeshDrawingSystem
         }
         auto& commonUniformBuffer = commonUniformBufferOpt->get();
 
-        auto primitivesBufferOpt = systemsStorage.Get<Resources::VkBufferResource<AABB>>(PRIMITIVES_BUFFER_ID);
-        if (!primitivesBufferOpt) {
-            return;
-        }
-        auto& primitivesBuffer = primitivesBufferOpt->get();
+        if (_doWeHaveToFillPrimitivesBufferContents) {
+            auto primitivesBufferOpt = systemsStorage.Get<Resources::VkBufferResource<AABB>>(PRIMITIVES_BUFFER_ID);
+            if (!primitivesBufferOpt) {
+                return;
+            }
+            auto& primitivesBuffer = primitivesBufferOpt->get();
 
-        vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, _createPrimitivesStage.pipeline);
+            vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, _createPrimitivesStage.pipeline);
 
-        vkCmdBindDescriptorSets(
-            commandBuffer,
-            VK_PIPELINE_BIND_POINT_COMPUTE,
-            _createPrimitivesStage.pipelineLayout,
-            0,
-            1,
-            &_createPrimitivesStage.descriptorSets[currentFrame],
-            0,
-            nullptr);
+            vkCmdBindDescriptorSets(
+                commandBuffer,
+                VK_PIPELINE_BIND_POINT_COMPUTE,
+                _createPrimitivesStage.pipelineLayout,
+                0,
+                1,
+                &_createPrimitivesStage.descriptorSets[currentFrame],
+                0,
+                nullptr);
 
-        auto                              meshView = registry.view<Components::Mesh>();
-        std::set<Resources::Resource::ID> meshesIds;
-        for (auto&& [meshEntity, meshComponent] : meshView.each()) {
-            meshesIds.insert(meshComponent.resourceId);
-        }
-
-        for (auto& meshId : meshesIds) {
-            // push constant offset in primitives buffer
-
-            if (!meshStorage.Contains(meshId)) {
-                continue;
+            auto                              meshView = registry.view<Components::Mesh>();
+            std::set<Resources::Resource::ID> meshesIds;
+            for (auto&& [meshEntity, meshComponent] : meshView.each()) {
+                meshesIds.insert(meshComponent.resourceId);
             }
 
-            auto& meshResource = meshStorage.Get<Resources::MeshResource>(meshId)->get();
+            uint32_t meshInBufferOffset = 0;
+            // For performance, we should probably do one dispatch.
+            for (auto& meshId : meshesIds) {
+                // push constant offset in primitives buffer
 
-            createPrimitivesStageUpdateDescriptorSet(
-                vulkanResource.GetDevice(),
-                _createPrimitivesStage.descriptorSets[currentFrame],
-                commonUniformBuffer.GetBuffer(),
-                primitivesBuffer.GetBuffer(),
-                meshResource.GetIndexBuffer().GetBuffer(),
-                meshResource.GetVertexBuffer().GetBuffer());
+                if (!meshStorage.Contains(meshId)) {
+                    continue;
+                }
+                auto& meshResource = meshStorage.Get<Resources::MeshResource>(meshId)->get();
 
-            vkCmdDispatch(commandBuffer, (meshResource.GetIndices().size() / 3 + 63) / 64, 1, 1);
+                uint32_t primitiveCount = meshResource.GetIndices().size() / 3;
 
-            // For now one mesh only.
-            break;
+                createPrimitivesStageUpdateDescriptorSet(
+                    vulkanResource.GetDevice(),
+                    _createPrimitivesStage.descriptorSets[currentFrame],
+                    commonUniformBuffer.GetBuffer(),
+                    primitivesBuffer.GetBuffer(),
+                    meshResource.GetIndexBuffer().GetBuffer(),
+                    meshResource.GetVertexBuffer().GetBuffer());
+
+                PrimitivesStagePushConstants pushConstants{};
+                pushConstants.meshInBufferOffset = meshInBufferOffset;
+                pushConstants.primitiveCount     = primitiveCount;
+
+                vkCmdPushConstants(
+                    commandBuffer, _createPrimitivesStage.pipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(PrimitivesStagePushConstants), &pushConstants);
+
+                // Workgroup size is 64 for now.
+                vkCmdDispatch(commandBuffer, (primitiveCount + 63) / 64, 1, 1);
+
+                meshInBufferOffset += primitiveCount;
+            }
         }
     }
 

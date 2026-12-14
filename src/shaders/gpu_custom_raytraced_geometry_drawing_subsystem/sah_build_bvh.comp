@@ -11,7 +11,5 @@ layout(set = 0, binding = 0) uniform UBO
 
 void main()
 {
-    // In order to build BVH, we need to have triangles as an input, so meshes.
-    
-    
+    // Create a bounding box that encloses the whole scene. Separate pass?
 }

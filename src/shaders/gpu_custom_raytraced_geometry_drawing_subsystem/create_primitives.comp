@@ -12,6 +12,17 @@ struct AABB
     vec4 upper;
 };
 
+struct PrimitivesStagePushConstants
+{
+    uint primitiveCount;
+    uint meshInBufferOffset;
+};
+
+layout(push_constant) uniform PushConstants
+{
+    PrimitivesStagePushConstants pushConstants;
+};
+
 layout(set = 0, binding = 0) uniform UBO
 {
     CommonUniforms commonUniforms;
@@ -49,8 +60,10 @@ void convertTriangleToPrimitive()
 {
     uint gId = gl_GlobalInvocationID.x;
 
-    // if (gId >= ) // we should get size here and check whether we are out of bounds.
-    
+    if (gId >= pushConstants.primitiveCount) {
+        return;
+    }
+
     uint idx0 = indices[gId * 3 + 0];
     uint idx1 = indices[gId * 3 + 1];
     uint idx2 = indices[gId * 3 + 2];
@@ -65,7 +78,7 @@ void convertTriangleToPrimitive()
 
     uint triId = gId;
 
-    primitivesAABBs[triId] = aabb;
+    primitivesAABBs[pushConstants.meshInBufferOffset + triId] = aabb;
 }
 
 // Per mesh dispatch - this could be combined into a single one, when we would have meshes vertices and indices in a shared buffer.

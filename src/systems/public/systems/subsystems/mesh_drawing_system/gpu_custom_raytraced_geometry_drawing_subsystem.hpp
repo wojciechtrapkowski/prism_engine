@@ -49,6 +49,12 @@ namespace Prism::Systems::Subsystems::MeshDrawingSystem
             glm::vec4 upper;
         };
 
+        struct PrimitivesStagePushConstants
+        {
+            uint32_t primitiveCount     = 0;
+            uint32_t meshInBufferOffset = 0;
+        };
+
     private:
         inline static const Resources::Resource::ID PRIMITIVES_BUFFER_ID =
             std::hash<std::string_view>{}("GPUCustomRaytracedGeometryDrawingSubsystem/PrimitivesBuffer");
@@ -59,6 +65,7 @@ namespace Prism::Systems::Subsystems::MeshDrawingSystem
 
         Stage _createPrimitivesStage;
 
-        std::optional<Resources::VkBufferResource<AABB>> _primitivesBufferToDeleteOpt = std::nullopt;
+        std::optional<Resources::VkBufferResource<AABB>> _primitivesBufferToDeleteOpt            = std::nullopt;
+        bool                                             _doWeHaveToFillPrimitivesBufferContents = false;
     };
 }; // namespace Prism::Systems::Subsystems::MeshDrawingSystem

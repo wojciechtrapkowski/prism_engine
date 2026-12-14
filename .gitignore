@@ -135,3 +135,5 @@ models/*
 !src/models/*.off
 !src/models/*.3d
 !src/models/*.ase
+
+build-xcode/

@@ -17,4 +17,8 @@ namespace Prism::Utils::Vulkan::Common
     QueueFamilyIndices findQueueFamilies(VkSurfaceKHR surface, VkPhysicalDevice device);
 
     VkShaderModule loadShaderModule(VkDevice device, const char* spvPath);
+
+#ifdef DEBUG
+    void addDebugName(VkDevice device, VkBuffer buffer, const char* name);
+#endif
 } // namespace Prism::Utils::Vulkan::Common
