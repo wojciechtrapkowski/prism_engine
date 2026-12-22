@@ -221,15 +221,17 @@ namespace Prism::Loaders
             VkPhysicalDeviceFeatures deviceFeatures{};
             deviceFeatures.shaderInt64 = VK_TRUE;
 
+            // We should check, that those features are supported...
             VkPhysicalDeviceVulkan12Features vulkan12Features{};
             vulkan12Features.sType               = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
             vulkan12Features.bufferDeviceAddress = VK_TRUE;
             // So we can have array of textures in shaders.
-            vulkan12Features.runtimeDescriptorArray                    = VK_TRUE;
-            vulkan12Features.shaderSampledImageArrayNonUniformIndexing = VK_TRUE;
-            vulkan12Features.descriptorBindingPartiallyBound           = VK_TRUE;
-            vulkan12Features.scalarBlockLayout                         = VK_TRUE; // scalar layout qualifier
-            vulkan12Features.descriptorIndexing                        = VK_TRUE; // unbounded arrays
+            vulkan12Features.runtimeDescriptorArray                        = VK_TRUE;
+            vulkan12Features.shaderSampledImageArrayNonUniformIndexing     = VK_TRUE;
+            vulkan12Features.descriptorBindingPartiallyBound               = VK_TRUE;
+            vulkan12Features.scalarBlockLayout                             = VK_TRUE; // scalar layout qualifier
+            vulkan12Features.descriptorIndexing                            = VK_TRUE; // unbounded arrays
+            vulkan12Features.descriptorBindingStorageBufferUpdateAfterBind = VK_TRUE;
 
             VkPhysicalDeviceDynamicRenderingFeatures dynamicRenderingFeatures{};
             dynamicRenderingFeatures.sType            = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES;

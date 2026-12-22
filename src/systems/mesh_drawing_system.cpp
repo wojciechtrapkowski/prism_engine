@@ -4,8 +4,10 @@
 #include <iostream>
 #include <vector>
 
-#include "systems/subsystems/rasterized_geometry_drawing_subsystem.hpp"
-#include "systems/subsystems/raytraced_geometry_drawing_subsystem.hpp"
+#include "systems/subsystems/mesh_drawing_system/rasterized_geometry_drawing_subsystem.hpp"
+#include "systems/subsystems/mesh_drawing_system/api_raytraced_geometry_drawing_subsystem.hpp"
+#include "systems/subsystems/mesh_drawing_system/cpu_custom_raytraced_geometry_drawing_subsystem.hpp"
+#include "systems/subsystems/mesh_drawing_system/gpu_custom_raytraced_geometry_drawing_subsystem.hpp"
 
 #include "components/systems_settings.hpp"
 #include "components/mesh.hpp"
@@ -17,7 +19,7 @@ namespace Prism::Systems
 {
     namespace
     {
-        bool isSceneEmpty(const Resources::Scene& scene)
+        bool isSceneEmpty(Resources::Scene& scene)
         {
             auto& registry = scene.GetRegistry();
 
@@ -34,8 +36,12 @@ namespace Prism::Systems
 
     MeshDrawingSystem::MeshDrawingSystem(Resources::ContextResources& contextResources) : _contextResources(contextResources)
     {
-        _rasterizedGeometryDrawingSubsystem = std::make_unique<Subsystems::MeshDrawingSystem::RasterizedGeometryDrawingSubsystem>(contextResources);
-        _raytracedGeometryDrawingSubsystem  = std::make_unique<Subsystems::MeshDrawingSystem::RaytracedGeometryDrawingSubsystem>(contextResources);
+        _rasterizedGeometryDrawingSubsystem   = std::make_unique<Subsystems::MeshDrawingSystem::RasterizedGeometryDrawingSubsystem>(contextResources);
+        _apiRaytracedGeometryDrawingSubsystem = std::make_unique<Subsystems::MeshDrawingSystem::APIRaytracedGeometryDrawingSubsystem>(contextResources);
+        _cpuCustomRaytracedGeometryDrawingSubsystem =
+            std::make_unique<Subsystems::MeshDrawingSystem::CPUCustomRaytracedGeometryDrawingSubsystem>(contextResources);
+        _gpuCustomRaytracedGeometryDrawingSubsystem =
+            std::make_unique<Subsystems::MeshDrawingSystem::GPUCustomRaytracedGeometryDrawingSubsystem>(contextResources);
     };
 
     MeshDrawingSystem::~MeshDrawingSystem() {}
@@ -61,8 +67,10 @@ namespace Prism::Systems
             return;
         }
 
-        _rasterizedGeometryDrawingSubsystem->Update(deltaTime, commandBuffer, scene);
-        _raytracedGeometryDrawingSubsystem->Update(deltaTime, commandBuffer, scene, stagingBuffer);
+        _rasterizedGeometryDrawingSubsystem->Update(deltaTime, commandBuffer, scene, stagingBuffer);
+        _apiRaytracedGeometryDrawingSubsystem->Update(deltaTime, commandBuffer, scene, stagingBuffer);
+        _cpuCustomRaytracedGeometryDrawingSubsystem->Update(deltaTime, commandBuffer, scene, stagingBuffer);
+        _gpuCustomRaytracedGeometryDrawingSubsystem->Update(deltaTime, commandBuffer, scene, stagingBuffer);
 
         vkEndCommandBuffer(commandBuffer);
     };
@@ -89,8 +97,12 @@ namespace Prism::Systems
 
         if (settings.drawingMode == Components::MeshDrawingSystemSettings::MeshDrawingMode::RASTERIZATION) {
             _rasterizedGeometryDrawingSubsystem->Render(deltaTime, commandBuffer, scene, renderTarget);
-        } else {
-            _raytracedGeometryDrawingSubsystem->Render(deltaTime, commandBuffer, scene, renderTarget);
+        } else if (settings.drawingMode == Components::MeshDrawingSystemSettings::MeshDrawingMode::API_RAYTRACING) {
+            _apiRaytracedGeometryDrawingSubsystem->Render(deltaTime, commandBuffer, scene, renderTarget);
+        } else if (settings.drawingMode == Components::MeshDrawingSystemSettings::MeshDrawingMode::CPU_CUSTOM_RAYTRACING) {
+            _cpuCustomRaytracedGeometryDrawingSubsystem->Render(deltaTime, commandBuffer, scene, renderTarget);
+        }else if (settings.drawingMode == Components::MeshDrawingSystemSettings::MeshDrawingMode::GPU_CUSTOM_RAYTRACING) {
+            _gpuCustomRaytracedGeometryDrawingSubsystem->Render(deltaTime, commandBuffer, scene, renderTarget);
         }
 
         vkEndCommandBuffer(commandBuffer);

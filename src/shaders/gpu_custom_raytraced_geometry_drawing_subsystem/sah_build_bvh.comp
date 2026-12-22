@@ -1,0 +1,52 @@
+#version 450
+
+#extension GL_GOOGLE_include_directive : require
+
+#include "../common_uniforms.glsl"
+
+#include "../aabb.glsl"
+
+#define NUMBER_OF_AXES   3
+#define NUMBER_OF_PLANES 16
+
+// Per builder.
+struct ScratchMemory
+{
+    AABB rootBounds;
+
+    struct
+    {
+        uint leftSideCount;
+        uint rightSideCount;
+
+        AABB leftAABB;
+        AABB rightAABB;
+    } potentialSplits[NUMBER_OF_AXES][NUMBER_OF_PLANES];
+};
+
+layout(set = 0, binding = 0) uniform UBO
+{
+    CommonUniforms commonUniforms;
+};
+
+// TODO: Bind Scratch & BVH buffers.
+
+// TODO: Verify results with CPU side.
+void main()
+{
+    // Output of BVH sizing - n-1 primitives. Stack counter is the index into the buffer. Currently processed node i -> i+1 i+2 children.
+    // Scratch memory.
+    // Lane = primitive.
+    // Phase 1: Calculate root bounds. Push the root to the stack.
+    // Phase 2: Calculate potential splits counts.
+    // Phase 3: (One WG): Calculate SAH costs, and pick the best split.
+    // Phase 4: (One WG): Push the children of spllited plane, to the stack.
+    // - if the SAH cost is larger than the cost of not splitting, then create leaves - that means attach primitives to the node.
+    // - it's not that easy to do on GPU. I think, I would reserve 6 primitives for each leaf. If we have sufficient place, then create leaf. If not, pick any
+    // split and proceed.
+    // Phase 5: If stack is not empty, iterate.
+
+    // Primitive shall not only contain the AABB, it needes a reference to the primitive.
+    // I think I would add a separate phase - to create leaves.
+    // - this is optional, it would be the "copy" phase - from primitives buffer, to the BVH - this would result in self-contained BVH.
+}
